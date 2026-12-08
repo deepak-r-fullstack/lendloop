@@ -1,0 +1,123 @@
+{
+  "updatedAt": "2026-12-08T06:36:54.669Z",
+  "createdAt": "2026-12-08T06:36:54.669Z",
+  "id": "LLerrorHandlerWf",
+  "name": "LendLoop - Error handler",
+  "description": null,
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## LendLoop: error handler\nThe other LendLoop workflows name this one as their **Error Workflow** (Workflow settings). When any of them fails after its retries, this reports the failure to LendLoop (signed POST), where admins see it under *Automation problems*. Nothing fails silently.",
+        "height": 220,
+        "width": 520
+      },
+      "id": "8d28e759-9b37-4cb7-a5ed-8336af75f5be",
+      "name": "About this workflow",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -240
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "bdff70d1-ea67-47c2-9d3e-716ec2c64950",
+      "name": "When a LendLoop workflow fails",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// --- LendLoop request signing (same algorithm as convex/lib/signing.ts) ---\n// Signs \"<timestamp>.<METHOD>.<path>.<body>\" with HMAC-SHA256.\nconst crypto = require('crypto');\nfunction signRequest(secret, method, path, body) {\n  const timestamp = String(Math.floor(Date.now() / 1000));\n  const signature = crypto\n    .createHmac('sha256', secret)\n    .update(`${timestamp}.${method.toUpperCase()}.${path}.${body}`)\n    .digest('hex');\n  return {\n    'X-LendLoop-Timestamp': timestamp,\n    'X-LendLoop-Signature': signature,\n  };\n}\n\n// Reports a failed LendLoop workflow back to the app (admin page).\n// Only the workflow name, execution id and error message: no item data.\nconst baseUrl = ($env.LENDLOOP_CONVEX_SITE_URL || '').replace(/\\/$/, '');\nconst secret = $env.N8N_TO_LENDLOOP_SECRET;\nconst path = '/n8n/workflow-failure';\n\nconst input = $input.first().json;\nconst execution = input.execution || {};\nconst error = execution.error || {};\nconst body = JSON.stringify({\n  workflowName: (input.workflow && input.workflow.name) || 'Unknown workflow',\n  executionId: String(execution.id || 'unknown-' + Date.now()),\n  message: `${error.message || 'Unknown error'}${execution.lastNodeExecuted ? ' (in node: ' + execution.lastNodeExecuted + ')' : ''}`.slice(0, 1000),\n});\nconsole.error('[LendLoop] workflow failed:', body);\nreturn [{ json: { url: baseUrl + path, body, headers: signRequest(secret, 'POST', path, body) } }];"
+      },
+      "id": "d8559273-19b4-4cb6-aa90-f853a9bf14b7",
+      "name": "Sign failure report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.headers['X-LendLoop-Timestamp'] }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.headers['X-LendLoop-Signature'] }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "c1b2eb3c-ef60-47d2-b9b5-4d872c3425cb",
+      "name": "Report failure to LendLoop",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "When a LendLoop workflow fails": {
+      "main": [
+        [
+          {
+            "node": "Sign failure report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign failure report": {
+      "main": [
+        [
+          {
+            "node": "Report failure to LendLoop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true
+  },
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "010790ea-44c1-4dab-8e07-5fa8583f5ba9",
+  "versionCounter": 3,
+  "tags": []
+}
