@@ -107,8 +107,15 @@ npm install
 ### 2. Clerk
 
 1. Create a Clerk application with email sign-in.
-2. In the Clerk dashboard, turn on the **Convex integration** (this makes Clerk issue tokens with the `convex` audience), and copy your **Frontend API URL**, e.g. `https://your-app.clerk.accounts.dev`.
-3. Copy the **publishable key** and **secret key** from *API keys*.
+2. Turn on the **Convex integration** at <https://dashboard.clerk.com/apps/setup/convex> (it adds `aud: "convex"` to the session token), and note your **Frontend API URL**, e.g. `https://your-app.clerk.accounts.dev`. It's also encoded inside your publishable key: `pk_test_<base64 of the URL>`.
+3. Add the user's name and email to the session token, because LendLoop uses them for display names, making the first admin and notifications. Go to **Configure → Sessions → Customize session token** and add:
+   ```json
+   {
+     "name": "{{user.full_name}}",
+     "email": "{{user.primary_email_address}}"
+   }
+   ```
+4. Copy the **publishable key** and **secret key** from *API keys*.
 
 ### 3. Convex
 
