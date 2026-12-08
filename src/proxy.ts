@@ -1,11 +1,10 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
 
-// Only the home page is public. Everything else needs a signed-in user.
-// (This only guards pages. The real data rules live in the Convex functions.)
-const isPublicRoute = createRouteMatcher(["/"]);
-
+// Only the home page is public. Every other page asks the visitor to sign in.
+// This is just for a smooth experience: the real data rules live in the
+// Convex functions, which check the user on every single call.
 export default clerkMiddleware(async (auth, request) => {
-  if (!isPublicRoute(request)) {
+  if (request.nextUrl.pathname !== "/") {
     await auth.protect();
   }
 });
