@@ -8,8 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p convex/tsconfig.json",
-    "convex:dev": "convex dev"
+    "typecheck": "next typegen && tsc --noEmit && tsc --noEmit -p convex/tsconfig.json",
+    "convex:dev": "convex dev",
+    "n8n:test-event": "node scripts/send-test-event.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.12.2",
