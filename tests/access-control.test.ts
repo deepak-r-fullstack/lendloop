@@ -227,3 +227,52 @@ describe("admin-only functions", () => {
     expect(tool.ownerIsTrustedLender).toBe(true);
   });
 });
+
+describe("contact details", () => {
+  test("owner and borrower see each other's email only while the loan is approved", async () => {
+    const t = newBackend();
+    const owner = await signIn(t, "Asha");
+    const borrower = await signIn(t, "Ravi");
+    const admin = await signIn(t, "Meera");
+    await makeAdmin(t, admin.email);
+    const toolId = await listTool(owner.as);
+    const loanId = await borrower.as.mutation(api.loans.request, {
+      toolId,
+      startDate: day(0),
+      endDate: day(2),
+    });
+
+    // Waiting for an answer: nobody sees an email.
+    expect((await borrower.as.query(api.loans.myRequests, {}))[0].contactEmail).toBeNull();
+    expect((await owner.as.query(api.loans.incomingRequests, {}))[0].contactEmail).toBeNull();
+
+    // Approved: each sees the other's email, and only that.
+    await owner.as.mutation(api.loans.decide, { loanId, decision: "approve" });
+    expect((await borrower.as.query(api.loans.myRequests, {}))[0].contactEmail).toBe("asha@example.com");
+    expect((await owner.as.query(api.loans.incomingRequests, {}))[0].contactEmail).toBe("ravi@example.com");
+
+    // Admins moderate, they don't get contact details.
+    const adminView = await admin.as.query(api.loans.listAllForAdmin, {});
+    expect(JSON.stringify(adminView)).not.toContain("@example.com");
+
+    // Returned: contact details disappear again.
+    await owner.as.mutation(api.loans.markReturned, { loanId });
+    expect((await borrower.as.query(api.loans.myRequests, {}))[0].contactEmail).toBeNull();
+  });
+
+  test("a declined borrower never gets the owner's email", async () => {
+    const t = newBackend();
+    const owner = await signIn(t, "Asha");
+    const borrower = await signIn(t, "Ravi");
+    const toolId = await listTool(owner.as);
+    const loanId = await borrower.as.mutation(api.loans.request, {
+      toolId,
+      startDate: day(1),
+      endDate: day(2),
+    });
+    await owner.as.mutation(api.loans.decide, { loanId, decision: "decline" });
+
+    const mine = await borrower.as.query(api.loans.myRequests, {});
+    expect(JSON.stringify(mine)).not.toContain("asha@example.com");
+  });
+});

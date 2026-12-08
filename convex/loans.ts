@@ -46,8 +46,16 @@ async function recentActivity(ctx: QueryCtx, loanId: Id<"loans">) {
   }));
 }
 
-// Turns a loan row into what the UI shows. Only names, never emails.
-async function describeLoan(ctx: QueryCtx, loan: Doc<"loans">) {
+// Who is looking at a loan. Decides whether contact details may be shown.
+type Viewer = "borrower" | "owner" | "admin";
+
+// Turns a loan row into what the UI shows.
+//
+// Contact details follow the "only what is needed, only when it is needed"
+// rule: the owner and the borrower see each other's email ONLY while the
+// loan is approved (they need it to arrange pickup and return). Before
+// approval, after return, and for admins, nobody gets an email address.
+async function describeLoan(ctx: QueryCtx, loan: Doc<"loans">, viewer: Viewer) {
   const [tool, owner, borrower] = await Promise.all([
     ctx.db.get(loan.toolId),
     ctx.db.get(loan.ownerId),
@@ -65,8 +73,21 @@ async function describeLoan(ctx: QueryCtx, loan: Doc<"loans">) {
     status: loan.status,
     isOverdue: loan.status === "approved" && loan.endDate < todayUtc(),
     requestedAt: loan._creationTime,
+    contactEmail: contactFor(loan, viewer, owner, borrower),
     activity: await recentActivity(ctx, loan._id),
   };
+}
+
+function contactFor(
+  loan: Doc<"loans">,
+  viewer: Viewer,
+  owner: Doc<"users"> | null,
+  borrower: Doc<"users"> | null,
+): string | null {
+  if (loan.status !== "approved") return null;
+  if (viewer === "borrower") return owner?.email ?? null;
+  if (viewer === "owner") return borrower?.email ?? null;
+  return null; // admins moderate; they don't need anyone's email
 }
 
 // ---------------------------------------------------------------------------
@@ -84,7 +105,7 @@ export const myRequests = query({
       .withIndex("by_borrower", (q) => q.eq("borrowerId", me._id))
       .order("desc")
       .take(LIST_LIMIT);
-    return await Promise.all(loans.map((loan) => describeLoan(ctx, loan)));
+    return await Promise.all(loans.map((loan) => describeLoan(ctx, loan, "borrower")));
   },
 });
 
@@ -99,7 +120,7 @@ export const incomingRequests = query({
       .withIndex("by_owner", (q) => q.eq("ownerId", me._id))
       .order("desc")
       .take(LIST_LIMIT);
-    return await Promise.all(loans.map((loan) => describeLoan(ctx, loan)));
+    return await Promise.all(loans.map((loan) => describeLoan(ctx, loan, "owner")));
   },
 });
 
@@ -110,7 +131,7 @@ export const listAllForAdmin = query({
     const me = await requireUserForQuery(ctx);
     assertAdmin(me);
     const loans = await ctx.db.query("loans").order("desc").take(LIST_LIMIT);
-    return await Promise.all(loans.map((loan) => describeLoan(ctx, loan)));
+    return await Promise.all(loans.map((loan) => describeLoan(ctx, loan, "admin")));
   },
 });
 

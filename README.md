@@ -152,6 +152,13 @@ Sign in once. Then make yourself an admin. This internal function can only be ru
 npx convex run users:setRole '{"email":"you@example.com","role":"admin"}'
 ```
 
+**Optional: load demo data**, so the board isn't empty. This adds three demo neighbours, six tools, a request waiting for your answer, a tool you're borrowing, and one overdue loan for the reminders workflow:
+
+```bash
+npx convex run seed:demo '{"yourEmail":"you@example.com"}'
+npx convex run seed:clear        # removes only the demo data
+```
+
 ### 5. n8n
 
 ```bash
@@ -213,6 +220,7 @@ Every rule below is enforced **inside the Convex function** ([`convex/lib/auth.t
 | Delete / remove a listing | own only (not while lent out) | **any** |
 | Request to borrow | ✅ (not own tool, not past dates, max 30 days, no overlap with an approved loan) | ✅ |
 | Approve / decline a request | owner of the tool only | owner of the tool only |
+| See the other person's email | only the owner and borrower of an **approved** loan | ❌ (not needed for moderation) |
 | Cancel a request | the borrower, while still waiting | the borrower |
 | Mark returned | owner of the tool | **any loan** |
 | View all loans / all users / automation failures | ❌ | ✅ |
@@ -249,6 +257,7 @@ The brief asked for "only the fields it needs", and the app applies that everywh
 
 - **Public page:** tool `name` and `category` only. No owner, no description, no IDs.
 - **Browse page:** owner **display name** and Trusted badge, never their email.
+- **Contact details only when needed:** the owner and the borrower see each other's email **only while a loan is approved**, so they can arrange pickup. Not before approval, not after return, not to a declined borrower, and not to admins.
 - **`users.me`:** no email. The UI never displays it, so it never receives it.
 - **Convex → n8n payload:** the recipient's name and email, the other person's **name only**, tool name and dates. Left out on purpose: the other person's email, user IDs, roles, the tool's description and condition.
 - **Overdue list for n8n:** the borrower's name and email and the owner's name. The owner's email is never sent.
@@ -307,7 +316,7 @@ Implemented once in [`convex/lib/signing.ts`](convex/lib/signing.ts), and mirror
 ## Tests
 
 ```bash
-npm test          # 21 tests: Convex functions run in memory with convex-test
+npm test          # 25 tests: Convex functions run in memory with convex-test
 npm run typecheck
 npm run lint
 ```

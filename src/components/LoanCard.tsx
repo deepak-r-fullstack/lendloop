@@ -72,6 +72,16 @@ export function LoanCard({
         </div>
       </div>
 
+      {loan.contactEmail && (
+        <div className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+          {viewer === "borrower" ? "Contact the owner" : "Contact the borrower"} to arrange pickup and return:{" "}
+          <a href={`mailto:${loan.contactEmail}`} className="font-medium underline">
+            {loan.contactEmail}
+          </a>
+          <p className="mt-0.5 text-xs text-emerald-800">Shown only while this loan is approved.</p>
+        </div>
+      )}
+
       {actions.length > 0 && <LoanActions actions={actions} />}
 
       {loan.activity.length > 0 && (
